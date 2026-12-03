@@ -228,6 +228,9 @@ label small.en{font-weight:500;color:var(--muted);font-size:11.5px}
 .okmatch svg{width:19px;height:19px;margin-top:1px}
 .slotpick{display:flex;flex-wrap:wrap;gap:6px}
 .inp.ltr-in{text-align:right}
+.seg-none .seg-thumb{opacity:0}
+button.comp{width:100%;text-align:start;transition:transform .12s}
+button.comp:active{transform:scale(.97)}
 .theme-btn{background:var(--surface);box-shadow:var(--shadow);width:40px;height:40px;border-radius:12px}
 .theme-btn svg{width:20px;height:20px;animation:pop .35s ease}
 .theming,.theming *{transition:background-color .35s ease,color .35s ease,border-color .35s ease!important}
@@ -604,7 +607,7 @@ function demoData(){
   M.forEach(m=>{const e=E.find(x=>x.id===m.eqId);const l=e&&L.find(x=>x.id===e.lineId);Object.assign(m,{partName:pn(m.partId),eqName:e?e.name:'',lineId:l?l.id:'',lineName:l?l.name:''});});
   const mark=a=>a.map(x=>({...x,demo:true}));
   const d={lines:mark(L),eqs:mark(E),parts:mark(Pt),moves:mark(M),...demoMotors(E,L)};
-  applyDemoElectrical(d);return d;
+  applyDemoElectrical(d);applyDemoPanels(d);return d;
 }
 function loadLocal(){
   let d=null;try{d=JSON.parse(lsGet(LK))}catch(e){}
@@ -614,6 +617,7 @@ function loadLocal(){
     d.motors=dm.motors;d.mev=dm.mev;
   }
   applyDemoElectrical(d); // demo stores only: starter setups + demo electrical parts
+  applyDemoPanels(d);
   S.lines=d.lines||[];S.eqs=d.eqs||[];S.parts=d.parts||[];S.moves=(d.moves||[]).sort((a,b)=>a.at<b.at?1:-1);
   S.motors=d.motors||[];S.mev=(d.mev||[]).sort((a,b)=>a.at<b.at?1:-1);
   saveLocal();
@@ -682,7 +686,7 @@ async function bumpQty(pid,delta){
   throw {code:'busy'};
 }
 function moveDoc(p,type,qty,delta,extra){
-  const e=extra.eqId?eq(extra.eqId):null,l=e?line(e.lineId):null;
+  const e=extra.eqId?eq(extra.eqId):null,l=e?line(e.lineId):extra.lineId?line(extra.lineId):null;
   return {type,partId:p.id,partName:p.name,qty,delta,eqId:e?e.id:'',eqName:e?e.name:'',lineId:l?l.id:'',lineName:l?l.name:'',tech:extra.tech||'',note:extra.note||'',after:extra.after,...(extra.elec||{}),at:new Date().toISOString()};
 }
 
@@ -704,7 +708,7 @@ applyTheme();
 
 /* ---------- version ---------- */
 const APP_MAJOR=0;          // stays 0 until phase one is finished
-const APP_BUILD=6;          // bump on every release; sw.js CACHE follows it
+const APP_BUILD=7;          // bump on every release; sw.js CACHE follows it
 const APP_VER=`${APP_MAJOR}.${APP_BUILD}`;
 
 /* ---------- rendering ---------- */
@@ -785,7 +789,7 @@ function partRow(p){
 }
 function moveRow(m){
   const t=m.type==='out'?'out':m.type==='in'?'in':'adj';
-  const sub=t==='out'?`${esc(m.eqName||'معدة')}${m.roleLabel?' · '+esc(m.roleLabel):m.lineName?' · '+esc(m.lineName):''} · ${esc(m.tech||'')}`
+  const sub=t==='out'?`${m.eqName?esc(m.eqName):m.lineName?esc(m.lineName)+' (الخط كله)':'معدة'}${m.roleLabel?' · '+esc(m.roleLabel):m.eqName&&m.lineName?' · '+esc(m.lineName):''} · ${esc(m.tech||'')}`
     :t==='in'?`إيداع${m.tech?' · '+esc(m.tech):''}${m.note?' · '+esc(m.note):''}`
     :`تسوية جرد${m.note&&m.note!=='تسوية جرد'?' · '+esc(m.note):''}`;
   const d=m.delta!=null?m.delta:(t==='out'?-m.qty:m.qty);
@@ -925,9 +929,7 @@ function partDetail(p){
       <button class="btn" data-act="move" data-type="in" data-id="${p.id}">${ic('in',2)}إيداع</button>
     </div>
   </section>
-  <section class="section"><h2 class="h2">بتشتغل على</h2>
-    ${isElec(p)?partFits(p):es.length?`<div class="links">${es.map(e=>`<button class="lchip" data-act="open-eq" data-id="${e.id}">${ic('machine')}<span>${esc(e.name)}<small>${esc(line(e.lineId)?.name||'')}</small></span></button>`).join('')}</div>`:'<p class="hint">مش مربوطة بأي معدة. عدّل الصنف واربطه علشان تقدر تسحب منه.</p>'}
-  </section>
+  <section class="section"><h2 class="h2">مكان الاستخدام</h2>${partFits(p)}</section>
   <section class="section"><h2 class="h2">حركة الصنف</h2>${grouped(ms)}</section>`;
 }
 function eqDetail(e){
@@ -944,6 +946,7 @@ function eqDetail(e){
     <button class="btn primary block" data-act="move" data-type="out" data-eq="${e.id}">${ic('out',2)}سحب قطعة للمعدة دي</button>
   </section>
   ${drivesSection(e)}
+  ${panelSection('eq',e)}
   <section class="section"><h2 class="h2">قطع الغيار بتاعتها</h2>
     ${ps.length?`<div class="list">${ps.map(partRow).join('')}</div>`:'<p class="hint">مفيش قطع مربوطة بالمعدة دي. افتح أي صنف وعدّله علشان تربطه.</p>'}</section>
   <section class="section"><div class="section-head"><h2 class="h2">سجل المعدة</h2></div>
@@ -952,11 +955,15 @@ function eqDetail(e){
   ${mh.length?`<section class="section"><h2 class="h2">تاريخ المواتير على المعدة</h2>${grouped(mh)}</section>`:''}`;
 }
 function lineDetail(l){
-  const es=eqsOf(l.id),ms=S.moves.filter(m=>m.type==='out'&&m.lineId===l.id);
+  const es=eqsOf(l.id),ms=S.moves.filter(m=>m.type==='out'&&m.lineId===l.id),lp=partsForLine(l.id);
   return `<section class="dcard"><div class="d-top"><span class="tile">${ic('conveyor')}</span><div style="flex:1"><div class="d-name">${esc(l.name)}</div></div></div>
-    <div class="kv"><div><b>${N(es.length)}</b><span>معدة</span></div><div><b>${N(ms.reduce((s,m)=>s+m.qty,0))}</b><span>قطعة اتسحبت للخط</span></div></div></section>
+    <div class="kv"><div><b>${N(es.length)}</b><span>معدة</span></div><div><b>${N(ms.reduce((s,m)=>s+m.qty,0))}</b><span>قطعة اتسحبت للخط</span></div></div>
+    <button class="btn primary block" data-act="move" data-type="out" data-line="${l.id}">${ic('out',2)}سحب قطعة للخط ده</button></section>
   <section class="section"><div class="section-head"><h2 class="h2">المعدات</h2><button class="link" data-act="new-eq" data-line="${l.id}">+ معدة</button></div>
     ${es.length?`<div class="list">${es.map(eqRow).join('')}</div>`:'<p class="hint">مفيش معدات على الخط ده لسه.</p>'}</section>
+  ${panelSection('line',l)}
+  <section class="section"><h2 class="h2">قطع غيار الخط</h2>
+    ${lp.length?`<div class="list">${lp.map(partRow).join('')}</div>`:'<p class="hint">مفيش قطع مربوطة بالخط ده كله. لما تضيف صنف بيخدم الخط كله اختار نطاقه "خط إنتاج".</p>'}</section>
   <section class="section"><h2 class="h2">السحب على الخط</h2>${grouped(ms)}</section>`;
 }
 
@@ -1131,8 +1138,8 @@ async function setMotor(id,expect,data){
 
 /* ---------- motor sheets ---------- */
 function fld(label,inner,id){return `<div class="field">${id?`<label for="${id}">${label}</label>`:`<span class="flabel">${label}</span>`}${inner}</div>`}
-function segH(k,opts,cur){const i=Math.max(0,opts.findIndex(o=>o[0]===cur));
-  return `<div class="seg${opts.length===3?' seg3':''}" style="--i:${i};margin:0"><span class="seg-thumb"></span>${opts.map(([v,l,icn])=>`<button type="button" class="${v===cur?'on':''}" data-act="ma-set" data-k="${k}" data-v="${v}">${icn?ic(icn):''}${l}</button>`).join('')}</div>`}
+function segH(k,opts,cur){const f=opts.findIndex(o=>o[0]===cur),i=Math.max(0,f);
+  return `<div class="seg${opts.length===3?' seg3':''}${f<0?' seg-none':''}" style="--i:${i};margin:0"><span class="seg-thumb"></span>${opts.map(([v,l,icn])=>`<button type="button" class="${v===cur?'on':''}" data-act="ma-set" data-k="${k}" data-v="${v}">${icn?ic(icn):''}${l}</button>`).join('')}</div>`}
 function condH(cur){return `<div class="cond">${Object.entries(BRG).map(([k,l])=>`<button type="button" class="${k} ${cur===k?'on':''}" data-act="ma-set" data-k="bearing" data-v="${k}">${l}</button>`).join('')}</div>`}
 function shopList(){const s=new Set([...S.mev.map(x=>x.shop),...S.motors.map(m=>m.shop)].filter(Boolean));return `<datalist id="shopList">${[...s].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`}
 function posList(eid){const s=new Set([...S.mev.filter(x=>x.eqId===eid).map(x=>x.pos),...motorsOn(eid).map(m=>m.pos)].filter(Boolean));return `<datalist id="posList">${[...s].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`}
@@ -1377,6 +1384,7 @@ async function exportMotors(){
   if(!S.motors.length&&!S.eqs.length)return toast('مفيش مواتير ولا معدات لسه',true);
   await saveXlsx(`motors-${stamp()}.xlsx`,[
     {name:'توصيل المواتير',cols:DCOLS,rows:driveRowsX()},
+    {name:'اللوحات',cols:PCOLS,rows:panelRowsX()},
     {name:'المواتير',cols:MCOLS,rows:S.motors.slice().sort(byCode).map(motorX),flag:r=>r[15]==='محتاج تغيير',flagCols:[0,15]},
     {name:'حركات المواتير',cols:ECOLS,rows:S.mev.slice().sort((a,b)=>a.at<b.at?1:-1).map(evX)}],'ملف المواتير اتحفظ');
 }
@@ -1508,21 +1516,28 @@ function checkComp(p,comp,val){
 /* every place (equipment, motor slot, component) an electrical part fits */
 function matchTargets(p){
   const out=[];if(!isElec(p))return out;
-  for(const e of S.eqs)for(const d of drivesOf(e))for(const c of compsOf(d))
-    if(c[2]===p.kind&&checkComp(p,c,d.c[c[0]]).ok)out.push({e,d,c});
+  if(isMain(p)){
+    for(const {t,o} of panelOwners(p))for(const pc of o.panel||[])
+      if(pc.kind===p.kind&&checkPanel(p,pc).ok)out.push({t,o,pc,e:t==='eq'?o:null,l:t==='line'?o:null});
+    return out;
+  }
+  const ok=new Set(scopeEqIds(p));
+  for(const e of S.eqs){if(!ok.has(e.id))continue;
+    for(const d of drivesOf(e))for(const c of compsOf(d))if(c[2]===p.kind&&checkComp(p,c,d.c[c[0]]).ok)out.push({t:'slot',e,d,c});}
   return out;
 }
 function partsForEq(eid){
   const s=new Map(partsOfEq(eid).map(p=>[p.id,p]));
-  for(const p of S.parts)if(isElec(p)&&matchTargets(p).some(t=>t.e.id===eid))s.set(p.id,p);
+  for(const p of S.parts)if(isElec(p)&&matchTargets(p).some(t=>t.e&&t.e.id===eid))s.set(p.id,p);
   return [...s.values()].sort(byName);
 }
-function partSpec(p){return isElec(p)?[KINDS[p.kind],p.rating,...(KIND_EX[p.kind]||[]).map(x=>p[x])].filter(Boolean).join(' · '):''}
+function partSpec(p){return isElec(p)?[KINDS[p.kind],p.rating,...(KIND_EX[p.kind]||[]).map(x=>p[x]),p.level==='main'?'رئيسي':''].filter(Boolean).join(' · '):''}
 
 /* withdrawal check for an electrical part */
 function elecCheck(st){
   const p=part(st.pid),e=eq(st.eqId);
   if(!isElec(p)||!e)return null;
+  if(!scopeEqIds(p).includes(e.id))return {p,e,ds:[],d:null,roles:[],comp:null,err:`مرفوض: «${esc(p.name)}» مش مخصصة لـ «${esc(e.name)}». ${esc(scopeText(p))}.`};
   const ds=drivesOf(e).filter(d=>d.method);
   const r={p,e,ds,d:null,roles:[],comp:null,err:''};
   if(!ds.length){r.noCfg=true;r.err=`طريقة توصيل الماتور مش متسجلة على «${esc(e.name)}». سجّلها الأول من صفحة المعدة علشان التطبيق يتأكد إن القطعة مطابقة.`;return r}
@@ -1641,6 +1656,215 @@ function applyDemoElectrical(d){
   for(const x of DEMO_ELEC_PARTS)if(!P.some(p=>p.id===x.id))P.push({...x,demo:true,createdAt:new Date().toISOString()});
 }
 
+/* ---------- usage scope (line / equipment) and panel main components ---------- */
+const SCOPE_L={line:'خط إنتاج',eq:'معدة'};
+const LEVEL_L={main:'مكون رئيسي',sub:'مكون فرعي'};
+/* parts from before 0.7: ordinary ones keep their equipment, electrical ones fit anywhere until edited */
+const scopeOf=p=>p&&(p.scope==='line'||p.scope==='eq')?p.scope:(isElec(p)?'any':'eq');
+const isMain=p=>isElec(p)&&p.level==='main';
+const targetMode=p=>(!isElec(p)||isMain(p))&&scopeOf(p)==='line'?'line':'eq';
+function scopeEqIds(p){
+  const sc=scopeOf(p);
+  if(sc==='any')return S.eqs.map(e=>e.id);
+  if(sc==='line')return S.eqs.filter(e=>(p.lineIds||[]).includes(e.lineId)).map(e=>e.id);
+  return p.eqIds||[];
+}
+function scopeNames(p){
+  const sc=scopeOf(p);
+  return sc==='line'?(p.lineIds||[]).map(i=>line(i)?.name).filter(Boolean):sc==='eq'?(p.eqIds||[]).map(i=>eq(i)?.name).filter(Boolean):[];
+}
+function scopeText(p){
+  const sc=scopeOf(p),n=scopeNames(p);
+  if(sc==='any')return 'مكانها مش متحدد';
+  return n.length?`${sc==='line'?'خط':'معدة'}: ${n.join('، ')}`:(sc==='line'?'مش مربوطة بخط':'مش مربوطة بمعدة');
+}
+function partsForLine(lid){return S.parts.filter(p=>scopeOf(p)==='line'&&(p.lineIds||[]).includes(lid)).sort(byName)}
+function lineOptions(selId,mark){return S.lines.slice().sort(byName).map(l=>`<option value="${l.id}" ${l.id===selId?'selected':''}>${mark&&mark.includes(l.id)?'● ':''}${esc(l.name)}</option>`).join('')}
+
+/* panel main components live on a line or an equipment: o.panel=[{id,kind,label,v,brand,model,type}] */
+const panelLabel=pc=>pc.label||`${KINDS[pc.kind]} رئيسي`;
+function checkPanel(p,pc){
+  const label=panelLabel(pc);
+  if(!pc.v)return {ok:false,why:`${label} من غير قيمة`};
+  if(!sameRating(p.rating,pc.v))return {ok:false,why:`القطعة ${p.rating||'من غير قيمة'} و${label} المسجل ${pc.v}`};
+  for(const x of KIND_EX[p.kind]||[])if(pc[x]&&p[x]&&normTxt(pc[x])!==normTxt(p[x]))return {ok:false,why:`${EXTRA_L[x]} مختلف: القطعة ${p[x]} والمسجل ${pc[x]}`};
+  return {ok:true};
+}
+function panelOwners(p){
+  const sc=scopeOf(p);
+  if(sc==='line')return (p.lineIds||[]).map(line).filter(Boolean).map(o=>({t:'line',o}));
+  if(sc==='eq')return (p.eqIds||[]).map(eq).filter(Boolean).map(o=>({t:'eq',o}));
+  return [...S.lines.map(o=>({t:'line',o})),...S.eqs.map(o=>({t:'eq',o}))];
+}
+function panelCheck(st){
+  const p=part(st.pid);if(!isMain(p))return null;
+  const ot=scopeOf(p)==='line'?'line':'eq',o=ot==='line'?line(st.lineId):eq(st.eqId);
+  if(!o)return null;
+  const r={p,o,ot,comps:[],comp:null,err:''};
+  if(!panelOwners(p).some(x=>x.t===ot&&x.o.id===o.id)){r.err=`مرفوض: «${esc(p.name)}» مش مخصصة لـ «${esc(o.name)}». ${esc(scopeText(p))}.`;return r}
+  r.comps=(o.panel||[]).filter(c=>c.kind===p.kind);
+  if(!r.comps.length){r.noCfg=true;r.err=`لوحة «${esc(o.name)}» مفيهاش ${KINDS[p.kind]} رئيسي متسجل. سجّله الأول من صفحة ${ot==='line'?'الخط':'المعدة'} علشان التطبيق يتأكد إن القطعة مطابقة.`;return r}
+  r.comp=r.comps.length===1?r.comps[0]:r.comps.find(c=>c.id===st.role)||null;
+  if(r.comp){const res=checkPanel(p,r.comp);if(!res.ok)r.err=`مرفوض: القطعة مش مطابقة. ${esc(res.why)}.`}
+  return r;
+}
+function panelBlock(r){
+  if(!r)return '';
+  const isL=r.ot==='line';
+  if(r.noCfg)return `<div class="ferr">${ic('alert',2)}<span>${r.err}</span></div><button type="button" class="btn sm" data-act="${isL?'open-line':'open-eq'}" data-id="${r.o.id}" style="align-self:flex-start">${ic(isL?'conveyor':'machine',2)}افتح ${isL?'الخط':'المعدة'}</button>`;
+  let h='';
+  if(r.comps.length>1)h+=`<div class="field"><span class="flabel">${KINDS[r.p.kind]} ده هيتركب مكان أنهي واحد؟</span><div class="roles">${r.comps.map(c=>{const ok=checkPanel(r.p,c).ok;
+    return `<button type="button" class="${r.comp===c?'on':''}" data-act="mv-role" data-v="${c.id}"><span class="main"><b>${esc(panelLabel(c))}</b><small>المسجل على اللوحة: ${esc(c.v||'—')}</small></span><span class="mk ${ok?'ok':'no'}">${ok?'مطابق':'مش مطابق'}</span></button>`}).join('')}</div></div>`;
+  if(r.err)h+=`<div class="ferr shake">${ic('alert',2)}<span>${r.err}</span></div>`;
+  else if(r.comp)h+=`<div class="okmatch">${ic('check',2.4)}<span>مطابق: هتتسجل مكان ${esc(panelLabel(r.comp))} (${esc(r.comp.v)}) في لوحة ${esc(r.o.name)}</span></div>`;
+  return h;
+}
+const panelElec=(r,p)=>({role:'panel:'+r.comp.id,roleLabel:panelLabel(r.comp),compValue:r.comp.v,level:'main',panelOf:r.ot,partKind:p.kind,partRating:p.rating||''});
+
+/* withdrawal target: a line (whole line, equipment optional) or an equipment */
+function lineTarget(st,p){
+  const main=isMain(p),allowed=main?[...new Set(matchTargets(p).filter(t=>t.t==='line').map(t=>t.o.id))]:(p.lineIds||[]);
+  const L=line(st.lineId),pc=main?panelCheck(st):null;
+  const err=!main&&L&&!(p.lineIds||[]).includes(L.id)?`مرفوض: «${esc(p.name)}» مش مخصصة لخط «${esc(L.name)}». ${esc(scopeText(p))}.`:'';
+  return `<div class="field"><label for="mvLine">مطلوبة لأنهي خط</label>
+      <select class="inp ${err||(pc&&pc.err)?'bad':''}" id="mvLine"><option value="">اختار الخط</option>${lineOptions(st.lineId,allowed)}</select>
+      ${allowed.length?`<div class="allowed"><span>${main?'بتطابق:':'المسموح:'}</span>${allowed.map(line).filter(Boolean).map(x=>`<button type="button" class="achip ${x.id===st.lineId?'on':''}" data-act="pick-line" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
+      ${main&&!allowed.length?`<p class="hint">مفيش لوحة خط في نطاق القطعة متسجل عليها ${KINDS[p.kind]} رئيسي بقيمة <b>${esc(p.rating||'')}</b>.</p>`:''}
+      ${err?`<div class="ferr shake">${ic('alert',2)}<span>${err}</span></div>`:''}
+    </div>
+    ${!main&&L&&!err?`<div class="field"><label for="mvEq">على معدة معينة في الخط؟ (اختياري)</label><select class="inp" id="mvEq"><option value="">الخط كله</option>${eqsOf(L.id).map(e=>`<option value="${e.id}" ${e.id===st.eqId?'selected':''}>${esc(e.name)}</option>`).join('')}</select></div>`:''}
+    ${main?panelBlock(pc):''}`;
+}
+function eqTarget(st,p){
+  const el=isElec(p),main=isMain(p);
+  const allowed=el?[...new Set(matchTargets(p).filter(t=>t.e).map(t=>t.e.id))]:(p.eqIds||[]);
+  const err=!el&&st.eqId&&!allowed.includes(st.eqId)?rejectMsg(p,st.eqId):'';
+  const r=el?(main?panelCheck(st):elecCheck(st)):null;
+  const e=st.eqId?eq(st.eqId):null,l=e?line(e.lineId):null;
+  return `<div class="field"><label for="mvEq">مطلوبة على أنهي معدة</label>
+      <select class="inp ${err||(r&&r.err)?'bad':''}" id="mvEq"><option value="">اختار المعدة</option>${eqOptions(st.eqId,allowed)}</select>
+      ${allowed.length?`<div class="allowed"><span>${el?'بتطابق:':'المسموح:'}</span>${allowed.map(id=>eq(id)).filter(Boolean).map(x=>`<button type="button" class="achip ${x.id===st.eqId?'on':''}" data-act="pick-eq" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
+      ${el&&!allowed.length?`<p class="hint">${main?`مفيش لوحة معدة في نطاق القطعة متسجل عليها ${KINDS[p.kind]} رئيسي بقيمة <b>${esc(p.rating||'')}</b>.`:`مفيش معدة في نطاق القطعة متسجل عليها ${KINDS[p.kind]} بقيمة <b>${esc(p.rating||'')}</b> في تركيب الموتور.`}</p>`:''}
+      ${l&&!err?`<p class="hint">الخط: <b>${esc(l.name)}</b></p>`:''}
+      ${err?`<div class="ferr shake">${ic('alert',2)}<span>${err}</span></div>`:''}
+    </div>${el?(main?panelBlock(r):elecBlock(r)):''}`;
+}
+
+/* part detail: where it is used and what it matches */
+function partFits(p){
+  const sc=scopeOf(p),n=sc==='line'?(p.lineIds||[]).map(line).filter(Boolean):sc==='eq'?(p.eqIds||[]).map(eq).filter(Boolean):[];
+  let h=`<div class="field"><span class="flabel">النطاق: ${sc==='any'?'مش متحدد':SCOPE_L[sc]}</span>`;
+  if(sc==='any')h+=`<p class="hint">القطعة دي اتضافت قبل تحديد النطاق، فبتتصرف لأي معدة مطابقة. عدّل الصنف واختار خط إنتاج أو معدة.</p>`;
+  else if(!n.length)h+=`<p class="hint">${sc==='line'?'مش مربوطة بأي خط':'مش مربوطة بأي معدة'}. عدّل الصنف واربطه علشان تقدر تسحب منه.</p>`;
+  else h+=`<div class="links">${n.map(o=>sc==='line'?`<button class="lchip" data-act="open-line" data-id="${o.id}">${ic('conveyor')}<span>${esc(o.name)}<small>الخط كله</small></span></button>`
+    :`<button class="lchip" data-act="open-eq" data-id="${o.id}">${ic('machine')}<span>${esc(o.name)}<small>${esc(line(o.lineId)?.name||'')}</small></span></button>`).join('')}</div>`;
+  h+='</div>';
+  if(isElec(p)){
+    const mt=matchTargets(p);
+    h+=`<div class="field"><span class="flabel">بتطابق (${isMain(p)?'المكونات الرئيسية في اللوحة':'تركيب الموتور'})</span>${mt.length?`<div class="links">${mt.map(t=>t.t==='slot'
+      ?`<button class="lchip" data-act="open-eq" data-id="${t.e.id}">${ic('machine')}<span>${esc(t.e.name)}<small>${esc((t.d.pos?t.d.pos+' · ':'')+t.c[1])}</small></span></button>`
+      :`<button class="lchip" data-act="${t.t==='line'?'open-line':'open-eq'}" data-id="${t.o.id}">${ic(t.t==='line'?'conveyor':'machine')}<span>${esc(t.o.name)}<small>${esc(panelLabel(t.pc))}</small></span></button>`).join('')}</div>`
+      :`<p class="hint">${isMain(p)?`مفيش لوحة في نطاق القطعة متسجل عليها ${KINDS[p.kind]} رئيسي بقيمة <b>${esc(p.rating||'')}</b>.`:`مفيش معدة في نطاق القطعة متسجل عليها ${KINDS[p.kind]} بقيمة <b>${esc(p.rating||'')}</b> في تركيب الموتور.`}</p>`}</div>`;
+  }
+  return h;
+}
+function partSub(p){
+  const w=scopeOf(p)==='any'?'':scopeText(p);
+  if(!isElec(p))return w;
+  const n=matchTargets(p).length;
+  return [partSpec(p),w,n?`بتطابق ${n}`:'مش مطابقة'].filter(Boolean).join(' · ');
+}
+
+/* part form: scope pickers */
+function linesMulti(st){
+  const ls=st.lineIds.map(line).filter(Boolean);
+  return `<button type="button" class="multi ${st.lopen?'open':''}" data-act="lines-toggle" id="lineMulti">${ls.length?ls.map(l=>`<span class="tag">${esc(l.name)}</span>`).join(''):'<span class="ph">اختار خط أو أكتر</span>'}${ic('down').replace('<svg','<svg class="caret"')}</button>
+    ${st.lopen?`<div class="checks">${S.lines.slice().sort(byName).map(l=>`<label class="chk"><input type="checkbox" data-linechk="${l.id}" ${st.lineIds.includes(l.id)?'checked':''}><span>${esc(l.name)}</span></label>`).join('')||'<p class="hint" style="padding:8px">مفيش خطوط إنتاج لسه.</p>'}</div>`:''}`;
+}
+function eqsMulti(st){
+  return `<button type="button" class="multi ${st.open?'open':''}" data-act="eqs-toggle" id="eqMulti">${multiTags(st)}${ic('down').replace('<svg','<svg class="caret"')}</button>
+    ${st.open?`<div class="checks">${S.lines.slice().sort(byName).map(l=>{const es=eqsOf(l.id);if(!es.length)return '';
+      return `<div class="grp">${esc(l.name)}</div>${es.map(e=>`<label class="chk"><input type="checkbox" data-eqchk="${e.id}" ${st.eqIds.includes(e.id)?'checked':''}><span>${esc(e.name)}</span></label>`).join('')}`}).join('')||'<p class="hint" style="padding:8px">مفيش معدات لسه.</p>'}</div>`:''}`;
+}
+function scopeFields(st){
+  const el=st.kind!=='other';
+  let h='';
+  if(el)h+=`<div class="field"><span class="flabel">مستوى المكون في اللوحة</span>${segH('level',[['sub','مكون فرعي'],['main','مكون رئيسي']],st.level)}
+    <p class="hint">${st.level==='main'?'بيخدم اللوحة كلها، زي القاطع الرئيسي. صرفه بيتقارن بالمكونات الرئيسية المسجلة على لوحة الخط أو المعدة.':'مخصص لجزء من اللوحة، زي كونتاكتور ماتور معين. صرفه بيتقارن بتركيب الموتور على المعدة.'}</p></div>`;
+  h+=`<div class="field" id="scopeF"><span class="flabel">نطاق الاستخدام</span>${segH('scope',[['line','خط إنتاج','conveyor'],['eq','معدة','machine']],st.scope)}</div>`;
+  if(st.scope==='line')h+=`<div class="field"><span class="flabel">أنهي خطوط</span>${linesMulti(st)}<p class="hint">${el&&st.level!=='main'?'هتتصرف لمعدات الخطوط دي بس، وبشرط تطابق تركيب الموتور.':el?'هتتصرف للوحة الخط، وبشرط تطابق المكون الرئيسي المسجل عليها.':'بتخدم الخط كله، ووقت الصرف تختار الخط والمعدة اختيارية.'}</p></div>`;
+  else if(st.scope==='eq')h+=`<div class="field"><span class="flabel">أنهي معدات</span>${eqsMulti(st)}${el?`<p class="hint">${st.level==='main'?'هتتصرف للوحة المعدة، وبشرط تطابق المكون الرئيسي المسجل عليها.':'هتتصرف للمعدات دي بس، وبشرط تطابق تركيب الموتور.'}</p>`:''}</div>`;
+  else h+=`<p class="hint">اختار القطعة دي بتخدم خط إنتاج كامل ولا معدة معينة.</p>`;
+  return h;
+}
+
+/* line / equipment panel */
+function panelSection(ot,o){
+  const list=o.panel||[],A=`data-ot="${ot}" data-id="${o.id}"`;
+  const last=pc=>S.moves.find(x=>x.type==='out'&&x.role==='panel:'+pc.id);
+  return `<section class="section"><div class="section-head"><h2 class="h2">${ot==='line'?'لوحة الخط الكهربا':'لوحة المعدة الكهربا'}</h2>${list.length?`<button class="link" data-act="panel-new" ${A}>+ مكون رئيسي</button>`:''}</div>
+    ${list.length?`<div class="drive"><span class="r-sub">المكونات الرئيسية اللي بتخدم اللوحة كلها. اضغط على أي مكون علشان تعدّله.</span><div class="comps">${list.map(pc=>{const l=last(pc),ex=(KIND_EX[pc.kind]||[]).map(x=>pc[x]).filter(Boolean).join(' · ');
+      return `<button class="comp" data-act="panel-edit" ${A} data-cid="${pc.id}"><span class="c-l">${esc(panelLabel(pc))}</span><b class="num">${esc(pc.v)}</b>${ex?`<small>${esc(ex)}</small>`:''}<small class="c-last">${l?`آخر صرف ${fShort.format(new Date(l.at))}`:'لسه متصرفش'}</small></button>`}).join('')}</div></div>`
+    :`<div class="drive-empty"><span>مفيش مكونات رئيسية متسجلة للوحة</span><span class="drive-btns"><button class="btn sm" data-act="panel-new" ${A}>${ic('plus',2)}مكون رئيسي</button></span></div>`}
+  </section>`;
+}
+function openPanelForm(ot,oid,cid){
+  if(!S.canWrite)return toast('معندكش صلاحية تعديل',true);
+  const o=ot==='line'?line(oid):eq(oid);if(!o)return;
+  const pc=cid?(o.panel||[]).find(x=>x.id===cid):null;
+  const sh=openSheet('panel');
+  sh.state={ot,oid,id:pc?.id||'',kind:pc?.kind||'breaker',label:pc?.label||'',v:pc?.v||'',brand:pc?.brand||'',model:pc?.model||'',type:pc?.type||''};
+  sh.draw=()=>{sh.body.innerHTML=panelBody(sh.state)};sh.draw();
+}
+function panelBody(st){
+  const o=st.ot==='line'?line(st.oid):eq(st.oid),ph={contactor:'95A',breaker:'250A',isolator:'200A',overload:'80-100A',inverter:'30kW',soft:'30kW'}[st.kind];
+  return `${head(st.id?'تعديل مكون رئيسي':'مكون رئيسي جديد')}<form class="form" data-form="panel" novalidate>
+    <p class="stamp">${ic(st.ot==='line'?'conveyor':'machine')}لوحة ${esc(o?.name||'')}</p>
+    ${fld('نوع المكون',`<select class="inp" data-f="kind" id="f_kind">${Object.keys(KINDS).filter(k=>k!=='other').map(k=>`<option value="${k}" ${st.kind===k?'selected':''}>${KINDS[k]} · ${KIND_EN[k]}</option>`).join('')}</select>`,'f_kind')}
+    <div class="row2">${fld('الاسم (اختياري)',inp('label',st,`${KINDS[st.kind]} رئيسي`),'f_label')}${fld('القيمة',`<input class="inp ltr-in" data-f="v" id="f_v" value="${esc(st.v)}" placeholder="${ph}" autocomplete="off" dir="ltr">`,'f_v')}</div>
+    ${KIND_EX[st.kind]?`<div class="row2">${KIND_EX[st.kind].map(x=>fld(EXTRA_L[x]+' (اختياري)',inp(x,st,EXTRA_L[x]),'f_'+x)).join('')}</div>`:''}
+    <p class="hint">أي ${KINDS[st.kind]} رئيسي هيتصرف للوحة دي هيتقارن بالقيمة دي، ولو مش مطابق الصرف هيترفض.</p>
+    ${errBox('pcErr')}<button class="btn primary block" type="submit" id="pcGo">${ic('check',2)}حفظ</button>
+    ${st.id?`<button type="button" class="danger-link" data-act="panel-del" data-ot="${st.ot}" data-id="${st.oid}" data-cid="${st.id}">${ic('trash')}امسح المكون</button>`:''}
+  </form>`;
+}
+async function submitPanel(){
+  const st=SH.state,o=st.ot==='line'?line(st.oid):eq(st.oid);if(!o)return;
+  const v=String(st.v).trim();
+  if(!v)return showErr('pcErr','اكتب قيمة المكون',$('#f_v'));
+  if(!parseRating(v).n.length)return showErr('pcErr','القيمة لازم يبقى فيها رقم، مثلاً 250A',$('#f_v'));
+  const pc={id:st.id||uid(),kind:st.kind,label:String(st.label).trim(),v};
+  for(const x of KIND_EX[st.kind]||[])if(String(st[x]||'').trim())pc[x]=String(st[x]).trim();
+  const list=(o.panel||[]).map(x=>({...x})),i=list.findIndex(x=>x.id===pc.id);
+  if(i>=0)list[i]=pc;else list.push(pc);
+  $('#pcGo').disabled=true;
+  try{await patch(st.ot==='line'?'lines':'eqs',o.id,{panel:list});doneSheet('اتحفظ',`${esc(panelLabel(pc))} · ${esc(v)}`)}
+  catch(e){$('#pcGo').disabled=false;showErr('pcErr','الحفظ متمش. جرّب تاني.');fail(e)}
+}
+
+/* Excel: panels sheet */
+const PCOLS=['اللوحة تبع','الاسم','الخط','المكون','النوع','القيمة','الماركة','الموديل','النوع (سوفت)'];
+function panelRowsX(){
+  const out=[];
+  for(const l of S.lines.slice().sort(byName)){
+    for(const pc of l.panel||[])out.push(['خط',l.name,l.name,panelLabel(pc),KINDS[pc.kind]||pc.kind,pc.v,pc.brand||'',pc.model||'',pc.type||'']);
+    for(const e of eqsOf(l.id))for(const pc of e.panel||[])out.push(['معدة',e.name,l.name,panelLabel(pc),KINDS[pc.kind]||pc.kind,pc.v,pc.brand||'',pc.model||'',pc.type||'']);
+  }
+  return out;
+}
+
+/* demo: a line panel and scoped demo parts */
+function applyDemoPanels(d){
+  const L=d.lines||[],P=d.parts||[];
+  if(L.some(l=>l.panel)||!L.some(l=>l.id==='l3'&&l.demo))return;
+  L.find(l=>l.id==='l3').panel=[{id:'pc1',kind:'breaker',label:'القاطع الرئيسي',v:'100A'},{id:'pc2',kind:'isolator',label:'السكينة الرئيسية',v:'125A'}];
+  const sc={p6:['l1','l2','l3'],p8:['l3'],p9:['l3']};
+  for(const p of P)if(p.demo&&sc[p.id]&&!p.scope){p.scope='line';p.lineIds=sc[p.id];p.level='sub'}
+  const now=new Date().toISOString();
+  if(!P.some(p=>p.id==='p10'))P.push({id:'p10',name:'قاطع 100A',kind:'breaker',rating:'100A',level:'main',scope:'line',lineIds:['l3'],eqIds:[],qty:1,min:1,demo:true,createdAt:now});
+  if(!P.some(p=>p.id==='p11'))P.push({id:'p11',name:'شحم ليثيوم 1 كجم',kind:'other',scope:'line',lineIds:['l3'],eqIds:[],qty:6,min:2,demo:true,createdAt:now});
+}
+
 /* ---------- buy list ---------- */
 const needQty=p=>Math.max(1,(+p.min||0)*2-(+p.qty||0)); // suggestion: bring stock back to twice the minimum
 function buyView(){
@@ -1655,14 +1879,14 @@ function buyView(){
     </div></section>
   <div class="list">${low.map(p=>{const es=(p.eqIds||[]).map(i=>eq(i)?.name).filter(Boolean);
     return `<div class="row st-low"><button class="tile" data-act="open-part" data-id="${p.id}" aria-label="${esc(p.name)}">${ic('bearing')}</button>
-      <button class="main" data-act="open-part" data-id="${p.id}" style="text-align:start"><span class="r-title">${esc(p.name)}</span><span class="r-sub">${es.length?esc(es.join('، ')):'مش مربوطة بمعدة'}</span>
+      <button class="main" data-act="open-part" data-id="${p.id}" style="text-align:start"><span class="r-title">${esc(p.name)}</span><span class="r-sub">${esc(partSub(p))}</span>
         <span class="r-sub">المتاح <b class="num" style="color:var(--danger)">${N(p.qty)}</b> · الحد ${N(p.min)}</span></button>
       <span class="need"><b>${N(needQty(p))}</b><small>اشتري</small></span>
       <button class="btn sm" data-act="move" data-type="in" data-id="${p.id}" aria-label="إيداع ${esc(p.name)}">${ic('in',2)}</button></div>`}).join('')}</div>
   <p class="hint" style="text-align:center">الكمية المقترحة بترجّع المخزن لضعف الحد الأدنى. لما تشتري، دوس على زرار الإيداع جنب القطعة.</p>`;
 }
 function buyRows(){return lowParts().map(p=>{const es=(p.eqIds||[]).map(eq).filter(Boolean);
-  return {p,es,lines:[...new Set(es.map(e=>line(e.lineId)?.name).filter(Boolean))]}})}
+  return {p,es,lines:scopeOf(p)==='line'?(p.lineIds||[]).map(i=>line(i)?.name).filter(Boolean):[...new Set(es.map(e=>line(e.lineId)?.name).filter(Boolean))]}})}
 async function exportBuy(){
   const rows=buyRows().map((r,i)=>[i+1,r.p.name,+r.p.qty||0,+r.p.min||0,needQty(r.p),r.es.map(e=>e.name).join(' / '),r.lines.join(' / ')]);
   await saveXlsx(`buy-list-${stamp()}.xlsx`,[{name:'قائمة الشراء',cols:['#','الصنف','المتاح','الحد الأدنى','الكمية المقترحة للشراء','المعدات','الخطوط'],rows,flag:()=>true,flagCols:[4]}],'ملف قائمة الشراء اتحفظ');
@@ -1767,7 +1991,7 @@ function settingsView(){
     <div class="list">
       ${setRow('export-stock','sheet','جرد المخزن','كل صنف بالمتاح والحد الأدنى والمعدات')}
       ${setRow('export-log','sheet','سجل الحركات','كل سحب وإيداع بالتاريخ والفني والمعدة')}
-      ${setRow('export-motors','sheet','المواتير','توصيل كل معدة، وكل ماتور بحالته وحركاته')}
+      ${setRow('export-motors','sheet','المواتير','توصيل كل معدة، واللوحات، وكل ماتور بحالته وحركاته')}
     </div>
   </section>
   <section class="section"><h2 class="h2">المظهر</h2>
@@ -1809,15 +2033,16 @@ async function exportJson(){
 async function exportStock(){
   const st={low:'ناقص',near:'قرّب يخلص',ok:'كويس'};
   const rows=S.parts.slice().sort((a,b)=>{const o={low:0,near:1,ok:2};return o[status(a)]-o[status(b)]||byName(a,b)}).map(p=>{
-    const el=isElec(p),mt=el?matchTargets(p):[],es=el?[...new Map(mt.map(t=>[t.e.id,t.e])).values()]:(p.eqIds||[]).map(eq).filter(Boolean);
-    return [p.name,KINDS[p.kind||'other'],p.rating||'',+p.qty||0,+p.min||0,st[status(p)],es.map(e=>e.name).join(' / '),[...new Set(es.map(e=>line(e.lineId)?.name).filter(Boolean))].join(' / ')]});
-  await saveXlsx(`stock-${stamp()}.xlsx`,[{name:'جرد المخزن',cols:['الصنف','النوع','القيمة','المتاح','الحد الأدنى','الحالة','المعدات','الخطوط'],rows,flag:r=>r[5]==='ناقص',flagCols:[0,3,5]}],'ملف الجرد اتحفظ');
+    const el=isElec(p),fit=el?matchTargets(p).map(t=>t.t==='slot'?`${t.e.name} (${t.c[1]})`:`${t.o.name} (${panelLabel(t.pc)})`):[];
+    const sc=scopeOf(p);
+    return [p.name,KINDS[p.kind||'other'],p.rating||'',el?LEVEL_L[p.level==='main'?'main':'sub']:'',sc==='any'?'مش متحدد':SCOPE_L[sc],+p.qty||0,+p.min||0,st[status(p)],scopeNames(p).join(' / '),fit.join(' / ')]});
+  await saveXlsx(`stock-${stamp()}.xlsx`,[{name:'جرد المخزن',cols:['الصنف','النوع','القيمة','المستوى','النطاق','المتاح','الحد الأدنى','الحالة','مكان الاستخدام','بتطابق'],rows,flag:r=>r[7]==='ناقص',flagCols:[0,5,7]}],'ملف الجرد اتحفظ');
 }
 async function exportLog(){
   const tp={out:'سحب',in:'إيداع',adj:'تسوية جرد'};
   const rows=S.moves.map(m=>{const d=new Date(m.at);
-    return [d.toLocaleDateString('en-CA'),fTime.format(d),tp[m.type]||m.type,m.partName||'',Number(m.delta!=null?m.delta:m.qty)||0,m.eqName||'',m.lineName||'',m.drivePos||'',m.roleLabel||'',m.compValue||'',m.motorCode||'',m.tech||'',m.note||'',m.after!=null?Number(m.after):'']});
-  await saveXlsx(`moves-log-${stamp()}.xlsx`,[{name:'سجل الحركات',cols:['التاريخ','الوقت','العملية','الصنف','الكمية','المعدة','الخط','مكان الماتور','المكون','القيمة المسجلة','الماتور','الفني / المستلم','ملاحظة','الرصيد بعدها'],rows}],'ملف السجل اتحفظ');
+    return [d.toLocaleDateString('en-CA'),fTime.format(d),tp[m.type]||m.type,m.partName||'',Number(m.delta!=null?m.delta:m.qty)||0,m.eqName||'',m.lineName||'',m.type==='out'?(m.eqName?'معدة':m.lineName?'الخط كله':''):'',m.drivePos||'',m.roleLabel||'',m.compValue||'',m.motorCode||'',m.tech||'',m.note||'',m.after!=null?Number(m.after):'']});
+  await saveXlsx(`moves-log-${stamp()}.xlsx`,[{name:'سجل الحركات',cols:['التاريخ','الوقت','العملية','الصنف','الكمية','المعدة','الخط','على','مكان الماتور','المكون','القيمة المسجلة','الماتور','الفني / المستلم','ملاحظة','الرصيد بعدها'],rows}],'ملف السجل اتحفظ');
 }
 const ID_OK=/^[A-Za-z0-9_\-.~:@+]{1,200}$/;
 function parseBackup(text){
@@ -1980,21 +2205,16 @@ function doneSheet(title,text){
 }
 
 /* --- move sheet (withdraw / deposit) --- */
-function openMove(type,pid,eqId){
+function openMove(type,pid,eqId,lineId){
   if(!S.parts.length){toast('ضيف قطع غيار الأول',true);return}
   const sh=openSheet('move');
-  sh.state={type,pid:pid||'',qty:1,eqId:eqId||'',slotPos:'',role:'',tech:type==='out'?(lsGet('spare-tech')||''):'',note:'',pickOpen:!pid,pq:''};
+  sh.state={type,pid:pid||'',qty:1,eqId:eqId||'',lineId:lineId||(eqId?eq(eqId)?.lineId:'')||'',slotPos:'',role:'',tech:type==='out'?(lsGet('spare-tech')||''):'',note:'',pickOpen:!pid,pq:''};
   sh.draw=()=>{sh.body.innerHTML=moveBody(sh.state);};sh.draw();
   if(!pid)setTimeout(()=>document.getElementById('pq')?.focus(),350);
 }
 function moveBody(st){
   const p=part(st.pid),out=st.type==='out',el=isElec(p);
-  const linked=p?(el?[...new Set(matchTargets(p).map(t=>t.e.id))]:(p.eqIds||[])):[];
   const after=p?(+p.qty||0)+(out?-st.qty:st.qty):0;
-  let eqErr='';
-  if(out&&p&&!el&&st.eqId&&!linked.includes(st.eqId))eqErr=rejectMsg(p,st.eqId);
-  const ec=out&&el?elecCheck(st):null;
-  const e=st.eqId?eq(st.eqId):null,l=e?line(e.lineId):null;
   return `${head(out?'سحب من المخزن':'إيداع في المخزن')}
   <div class="seg" style="--i:${out?0:1}"><span class="seg-thumb"></span>
     <button type="button" class="${out?'on':''}" data-act="seg" data-v="out">${ic('out',2)}سحب</button>
@@ -2010,29 +2230,13 @@ function moveBody(st){
       <div class="stepper"><button type="button" data-act="step" data-d="-1" aria-label="أقل">−</button><input id="mvQty" type="number" inputmode="numeric" min="1" step="1" value="${st.qty}"><button type="button" data-act="step" data-d="1" aria-label="أكتر">+</button></div>
       ${p?`<p class="hint" id="qHint">المتاح دلوقتي <b class="num">${N(p.qty)}</b> · بعد العملية <b class="num" style="color:${after<0?'var(--danger)':after<=p.min?'var(--warn)':'inherit'}">${N(after)}</b></p>`:''}
     </div>
-    ${out?`<div class="field"><label for="mvEq">مطلوبة على أنهي معدة</label>
-      <select class="inp ${eqErr||(ec&&ec.err)?'bad':''}" id="mvEq"><option value="">اختار المعدة</option>${eqOptions(st.eqId,linked)}</select>
-      ${p&&linked.length?`<div class="allowed"><span>${el?'بتطابق:':'المسموح:'}</span>${linked.map(id=>eq(id)).filter(Boolean).map(x=>`<button type="button" class="achip ${x.id===st.eqId?'on':''}" data-act="pick-eq" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
-      ${p&&el&&!linked.length?`<p class="hint">مفيش معدة متسجل عليها ${KINDS[p.kind]} بقيمة <b>${esc(p.rating||'')}</b> في تركيب الموتور.</p>`:''}
-      ${l&&!eqErr?`<p class="hint">الخط: <b>${esc(l.name)}</b></p>`:''}
-      ${eqErr?`<div class="ferr shake">${ic('alert',2)}<span>${eqErr}</span></div>`:''}
-    </div>${elecBlock(ec)}`:''}
+    ${out?(p?(targetMode(p)==='line'?lineTarget(st,p):eqTarget(st,p)):`<p class="hint">اختار الصنف الأول، وبعدها هيظهر المكان اللي تقدر تصرفه له.</p>`):''}
     <div class="field"><label for="mvTech">${out?'اسم الفني':'المستلم أو المورد (اختياري)'}</label><input class="inp" id="mvTech" value="${esc(st.tech)}" autocomplete="off" placeholder="${out?'مثلاً: محمود سعيد':'مثلاً: أمين المخزن'}"></div>
     <div class="field"><label for="mvNote">ملاحظة (اختياري)</label><input class="inp" id="mvNote" value="${esc(st.note)}" autocomplete="off" placeholder="${out?'سبب السحب':'رقم الفاتورة مثلاً'}"></div>
     <p class="stamp">${ic('clock')}هتتسجل بتاريخ ${fShort.format(new Date())} الساعة ${fTime.format(new Date())}</p>
     ${errBox('mvErr')}
     <button class="btn primary block" type="submit" id="mvGo">${ic(out?'out':'in',2)}${out?'تأكيد السحب':'تأكيد الإيداع'}</button>
   </form>`;
-}
-function partSub(p,names){
-  if(!isElec(p))return names.length?names.join('، '):'مش مربوطة بمعدة';
-  const n=matchTargets(p).length;
-  return `${partSpec(p)} · ${n?`بتطابق ${n} ${n===1?'مكان':n<=10?'أماكن':'مكان'}`:'مش مطابقة لأي معدة'}`;
-}
-function partFits(p){
-  const mt=matchTargets(p);
-  if(!mt.length)return `<p class="hint">مفيش معدة متسجل عليها ${KINDS[p.kind]} بقيمة <b>${esc(p.rating||'')}</b>. سجّل طريقة توصيل الموتور من صفحة المعدة.</p>`;
-  return `<div class="links">${mt.map(t=>`<button class="lchip" data-act="open-eq" data-id="${t.e.id}">${ic('machine')}<span>${esc(t.e.name)}<small>${esc((t.d.pos?t.d.pos+' · ':'')+t.c[1])}</small></span></button>`).join('')}</div>`;
 }
 function partKindFields(st){
   const el=st.kind!=='other',ph={contactor:'25A',breaker:'32A',isolator:'40A',overload:'13-18A',inverter:'7.5kW',soft:'7.5kW'}[st.kind]||'';
@@ -2056,18 +2260,40 @@ async function submitMove(){
   const q=Math.floor(+st.qty);
   if(!p)return showErr('mvErr','اختار الصنف الأول');
   if(!(q>=1))return showErr('mvErr','الكمية لازم تبقى 1 أو أكتر',$('#mvQty'));
-  let elec=null;
+  let elec=null,tgtEq='',tgtLine='';
   if(out){
-    if(!st.eqId)return showErr('mvErr','اختار المعدة اللي القطعة مطلوبة عليها',$('#mvEq'));
-    if(isElec(p)){
-      const r=elecCheck(st);
-      if(r.err)return showErr('mvErr',r.err,$('#mvEq'));
-      if(r.needSlot)return showErr('mvErr','اختار الماتور اللي القطعة رايحة له',$('.slotpick'));
-      if(!r.comp)return showErr('mvErr',`اختار ${KINDS[p.kind]} ده هيتركب مكان أنهي واحد`,$('.roles'));
-      const mo=slotMotor(r.e,r.d);
-      elec={drivePos:r.d.pos||'',method:r.d.method,role:r.comp[0],roleLabel:r.comp[1],compValue:r.d.c[r.comp[0]].v,partKind:p.kind,partRating:p.rating||'',motorId:mo?mo.id:'',motorCode:mo?mo.code:''};
+    const needRole=()=>showErr('mvErr',`اختار ${KINDS[p.kind]} ده هيتركب مكان أنهي واحد`,$('.roles'));
+    if(targetMode(p)==='line'){
+      const L=line(st.lineId);
+      if(!L)return showErr('mvErr','اختار الخط اللي القطعة مطلوبة له',$('#mvLine'));
+      if(isMain(p)){
+        const r=panelCheck(st);
+        if(r.err)return showErr('mvErr',r.err,$('#mvLine'));
+        if(!r.comp)return needRole();
+        elec=panelElec(r,p);
+      }else{
+        if(!(p.lineIds||[]).includes(L.id))return showErr('mvErr',`مرفوض: «${esc(p.name)}» مش مخصصة لخط «${esc(L.name)}». ${esc(scopeText(p))}.`,$('#mvLine'));
+        const e=eq(st.eqId);if(e&&e.lineId===L.id)tgtEq=e.id;
+      }
+      tgtLine=L.id;
+    }else{
+      if(!st.eqId)return showErr('mvErr','اختار المعدة اللي القطعة مطلوبة عليها',$('#mvEq'));
+      if(isMain(p)){
+        const r=panelCheck(st);
+        if(r.err)return showErr('mvErr',r.err,$('#mvEq'));
+        if(!r.comp)return needRole();
+        elec=panelElec(r,p);
+      }else if(isElec(p)){
+        const r=elecCheck(st);
+        if(r.err)return showErr('mvErr',r.err,$('#mvEq'));
+        if(r.needSlot)return showErr('mvErr','اختار الماتور اللي القطعة رايحة له',$('.slotpick'));
+        if(!r.comp)return needRole();
+        const mo=slotMotor(r.e,r.d);
+        elec={drivePos:r.d.pos||'',method:r.d.method,role:r.comp[0],roleLabel:r.comp[1],compValue:r.d.c[r.comp[0]].v,level:'sub',partKind:p.kind,partRating:p.rating||'',motorId:mo?mo.id:'',motorCode:mo?mo.code:''};
+      }
+      else if(!(p.eqIds||[]).includes(st.eqId))return showErr('mvErr',rejectMsg(p,st.eqId),$('#mvEq'));
+      tgtEq=st.eqId;
     }
-    else if(!(p.eqIds||[]).includes(st.eqId))return showErr('mvErr',rejectMsg(p,st.eqId),$('#mvEq'));
     if(q>p.qty)return showErr('mvErr',`الكمية مش كفاية: المتاح ${N(p.qty)} بس`,$('#mvQty'));
     if(!st.tech.trim())return showErr('mvErr','اكتب اسم الفني اللي ساحب القطعة',$('#mvTech'));
   }
@@ -2075,10 +2301,10 @@ async function submitMove(){
   try{
     const delta=out?-q:q;
     const after=await bumpQty(p.id,delta);
-    await put('moves',uid(),moveDoc(p,st.type,q,delta,{eqId:out?st.eqId:'',tech:st.tech.trim(),note:st.note.trim(),after,elec}));
+    await put('moves',uid(),moveDoc(p,st.type,q,delta,{eqId:out?tgtEq:'',lineId:out?tgtLine:'',tech:st.tech.trim(),note:st.note.trim(),after,elec}));
     if(out)lsSet('spare-tech',st.tech.trim());
-    const e=eq(st.eqId);
-    doneSheet(out?'اتسجّل السحب':'اتسجّل الإيداع',out?`${N(q)} × ${esc(p.name)} لـ ${esc(e?.name||'')}${elec?' · '+esc(elec.roleLabel):''}`:`${N(q)} × ${esc(p.name)} دخلت المخزن`);
+    const te=eq(tgtEq),tl=line(tgtLine),where=te?te.name:tl?tl.name+' (الخط كله)':'';
+    doneSheet(out?'اتسجّل السحب':'اتسجّل الإيداع',out?`${N(q)} × ${esc(p.name)} لـ ${esc(where)}${elec?' · '+esc(elec.roleLabel):''}`:`${N(q)} × ${esc(p.name)} دخلت المخزن`);
     if(out&&after<=p.min)setTimeout(()=>toast(`«${p.name}» وصلت للحد الأدنى (${N(after)})`,true),1300);
   }catch(err){
     btn.disabled=false;
@@ -2093,7 +2319,8 @@ async function submitMove(){
 function openPartForm(p){
   const sh=openSheet('part');
   sh.state={id:p?.id||'',name:p?.name||'',qty:p?p.qty:'',min:p?p.min:'',eqIds:[...(p?.eqIds||[])],open:false,orig:p?p.qty:null,
-    kind:p?.kind||'other',rating:p?.rating||'',brand:p?.brand||'',model:p?.model||'',type:p?.type||''};
+    kind:p?.kind||'other',rating:p?.rating||'',brand:p?.brand||'',model:p?.model||'',type:p?.type||'',
+    scope:p?(p.scope||(isElec(p)?'':'eq')):'eq',lineIds:[...(p?.lineIds||[])],level:p?.level||'sub',lopen:false};
   sh.draw=()=>{sh.body.innerHTML=partBody(sh.state)};sh.draw();
 }
 function partBody(st){
@@ -2102,16 +2329,12 @@ function partBody(st){
   <form class="form" data-form="part" novalidate>
     <div class="field"><label for="pName">اسم القطعة</label><input class="inp" id="pName" value="${esc(st.name)}" autocomplete="off" placeholder="مثلاً: رولمان بلي 6205"></div>
     ${partKindFields(st)}
+    ${scopeFields(st)}
     <div class="row2">
       <div class="field"><label for="pQty">${edit?'المتاح في المخزن':'الكمية الموجودة'}</label><input class="inp num" id="pQty" type="number" inputmode="numeric" min="0" value="${st.qty}"></div>
       <div class="field"><label for="pMin">أقل عدد مسموح</label><input class="inp num" id="pMin" type="number" inputmode="numeric" min="0" value="${st.min}"></div>
     </div>
     ${edit?'<p class="hint" style="margin-top:-8px">لو غيّرت المتاح هيتسجل في السجل كتسوية جرد.</p>':''}
-    ${st.kind!=='other'?`<p class="hint">القطعة دي هتتصرف لأي معدة متسجل عليها ${KINDS[st.kind]} بنفس القيمة في <b>تركيب الموتور</b>، وأي صرف مش مطابق هيترفض.</p>`:`<div class="field"><span class="flabel">بتشتغل مع أنهي معدات</span>
-      <button type="button" class="multi ${st.open?'open':''}" data-act="eqs-toggle" id="eqMulti">${multiTags(st)}${ic('down').replace('<svg','<svg class="caret"')}</button>
-      ${st.open?`<div class="checks">${S.lines.slice().sort(byName).map(l=>{const es=eqsOf(l.id);if(!es.length)return '';
-        return `<div class="grp">${esc(l.name)}</div>${es.map(e=>`<label class="chk"><input type="checkbox" data-eqchk="${e.id}" ${st.eqIds.includes(e.id)?'checked':''}><span>${esc(e.name)}</span></label>`).join('')}`}).join('')}</div>`:''}
-    </div>`}
     ${errBox('pErr')}
     <button class="btn primary block" type="submit" id="pGo">${ic('check',2)}${edit?'حفظ التعديل':'إضافة الصنف'}</button>
     ${edit?`<button type="button" class="danger-link" data-act="del-part" data-id="${st.id}">${ic('trash')}امسح الصنف</button>`:''}
@@ -2130,19 +2353,20 @@ async function submitPart(){
   const kind=KINDS[st.kind]?st.kind:'other',el=kind!=='other',rating=String(st.rating||'').trim();
   if(el&&!rating)return showErr('pErr','اكتب قيمة القطعة زي ما هي مكتوبة عليها، مثلاً 25A',$('#f_rating'));
   if(el&&!parseRating(rating).n.length)return showErr('pErr','القيمة لازم يبقى فيها رقم، مثلاً 25A',$('#f_rating'));
-  if(!el&&!S.eqs.length)return showErr('pErr','ضيف معدة الأول علشان تربط بيها القطعة');
-  if(!el&&!st.eqIds.length)return showErr('pErr','اختار معدة واحدة على الأقل',$('#eqMulti'));
-  const spec={kind,rating:el?rating:''};for(const x of ['brand','model','type'])spec[x]=el&&(KIND_EX[kind]||[]).includes(x)?String(st[x]||'').trim():'';
+  if(st.scope!=='line'&&st.scope!=='eq')return showErr('pErr','اختار نطاق الاستخدام: خط إنتاج ولا معدة',$('#scopeF'));
+  if(st.scope==='line'&&!st.lineIds.length)return showErr('pErr',S.lines.length?'اختار خط واحد على الأقل':'ضيف خط إنتاج الأول',$('#lineMulti'));
+  if(st.scope==='eq'&&!st.eqIds.length)return showErr('pErr',S.eqs.length?'اختار معدة واحدة على الأقل':'ضيف معدة الأول',$('#eqMulti'));
+  const spec={kind,rating:el?rating:'',level:el?(st.level==='main'?'main':'sub'):'',scope:st.scope,lineIds:st.scope==='line'?st.lineIds.slice():[],eqIds:st.scope==='eq'?st.eqIds.slice():[]};for(const x of ['brand','model','type'])spec[x]=el&&(KIND_EX[kind]||[]).includes(x)?String(st[x]||'').trim():'';
   $('#pGo').disabled=true;
   try{
     if(st.id){
       const p=part(st.id);
-      await patch('parts',st.id,{name,min,eqIds:st.eqIds,...spec});
+      await patch('parts',st.id,{name,min,...spec});
       const d=qty-(+p.qty||0);
       if(d!==0){const after=await bumpQty(st.id,d);await put('moves',uid(),moveDoc({...p,name},'adj',Math.abs(d),d,{note:'تسوية جرد',after}))}
       doneSheet('اتحفظ','بيانات الصنف اتحدّثت');
     }else{
-      const id=uid(),p={id,name,qty,min,eqIds:st.eqIds,...spec,createdAt:new Date().toISOString()};
+      const id=uid(),p={id,name,qty,min,...spec,createdAt:new Date().toISOString()};
       await put('parts',id,p);
       if(qty>0)await put('moves',uid(),moveDoc(p,'in',qty,qty,{note:'رصيد افتتاحي',after:qty}));
       doneSheet('اتضاف الصنف',`${esc(name)} · ${N(qty)} قطعة`);
@@ -2207,7 +2431,7 @@ function openAlerts(){
   <div class="sh-head"><span class="beacon">${ic('alert',2)}</span><h2>تنبيه خطر</h2><button class="iconbtn" data-act="sheet-close" aria-label="إغلاق">${ic('x',2)}</button></div>
   <p style="margin:-6px 0 14px;color:var(--muted)">${N(low.length)} ${low.length===1?'صنف وصل':'أصناف وصلت'} للحد الأدنى أو أقل منه.</p>
   <div class="list">${low.map(p=>{const es=(p.eqIds||[]).map(i=>eq(i)?.name).filter(Boolean);
-    return `<div class="row st-low"><span class="tile">${ic('bearing')}</span><span class="main"><span class="r-title">${esc(p.name)}</span><span class="r-sub">${esc(es.join('، '))}</span></span>
+    return `<div class="row st-low"><span class="tile">${ic('bearing')}</span><span class="main"><span class="r-title">${esc(p.name)}</span><span class="r-sub">${esc(partSub(p))}</span></span>
     <span class="qty"><b>${N(p.qty)}</b><small>الحد ${N(p.min)}</small></span><button class="btn sm" data-act="move" data-type="in" data-id="${p.id}" aria-label="إيداع">${ic('in',2)}</button></div>`}).join('')}</div>
   <div class="row2" style="margin-top:16px"><button class="btn" data-act="sheet-close">تمام</button><button class="btn primary" data-act="open-buy">${ic('cart',2)}قائمة الشراء</button></div>`;
 }
@@ -2238,7 +2462,7 @@ document.addEventListener('click',async ev=>{
     case 'ma-inspect':openMA('inspect',{mid:id});break;
     case 'ma-scrap':openMA('scrap',{mid:id});break;
     case 'ma-set':{if(!SH)break;const st=SH.state,k=t.dataset.k;st[k]=t.dataset.v;const sg=t.closest('.seg');
-      if(sg){sg.style.setProperty('--i',[...sg.querySelectorAll('button')].indexOf(t));sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));
+      if(sg){sg.classList.remove('seg-none');sg.style.setProperty('--i',[...sg.querySelectorAll('button')].indexOf(t));sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));
         if(k!=='unit')setTimeout(()=>{if(SH&&SH.state===st)SH.draw()},230)}
       else SH.draw();
       break}
@@ -2251,18 +2475,24 @@ document.addEventListener('click',async ev=>{
     case 'drive-del':{const e=eq(t.dataset.eq),pos=t.dataset.pos||'';if(!e)break;const m=slotMotor(e,{pos});
       if(m){closeSheet();toast(`فيه ماتور متركب هنا (${m.code}). فكّه الأول.`,true);break}
       openConfirm('امسح الماتور ده من المعدة؟',`«${esc(pos||'الماتور')}» وطريقة توصيله هيتمسحوا من «${esc(e.name)}». سجل الصرف القديم هيفضل موجود.`,'امسح',async()=>{await patch('eqs',e.id,{drives:(e.drives||[]).filter(d=>(d.pos||'')!==pos)});toast('اتمسح')});break}
+    case 'pick-line':if(SH){const st=SH.state;st.lineId=id;st.eqId='';st.role='';SH.draw()}break;
+    case 'lines-toggle':if(SH){SH.state.lopen=!SH.state.lopen;SH.draw()}break;
+    case 'panel-new':openPanelForm(t.dataset.ot,id,'');break;
+    case 'panel-edit':openPanelForm(t.dataset.ot,id,t.dataset.cid);break;
+    case 'panel-del':{const ot=t.dataset.ot,o=ot==='line'?line(id):eq(id),cid=t.dataset.cid;if(!o)break;const pc=(o.panel||[]).find(x=>x.id===cid);
+      openConfirm('امسح المكون الرئيسي؟',`«${esc(pc?panelLabel(pc):'')}» هيتمسح من لوحة «${esc(o.name)}». سجل الصرف القديم هيفضل موجود.`,'امسح',async()=>{await patch(ot==='line'?'lines':'eqs',o.id,{panel:(o.panel||[]).filter(x=>x.id!==cid)});toast('اتمسح المكون')});break}
     case 'mv-slot':if(SH){SH.state.slotPos=t.dataset.v;SH.state.role='';SH.draw()}break;
     case 'mv-role':if(SH){SH.state.role=t.dataset.v;SH.draw()}break;
     case 'back':back();break;
     case 'theme':{const order=['auto','light','dark'];setTheme(order[(order.indexOf(S.theme)+1)%3]);toast({auto:'تلقائي: زي إعدادات الموبايل',light:'الوضع النهاري',dark:'الوضع الليلي'}[S.theme]);break}
     case 'open-part':closeSheet(true);push('part',id);break;
     case 'open-eq':closeSheet(true);push('eq',id);break;
-    case 'open-line':push('line',id);break;
+    case 'open-line':closeSheet(true);push('line',id);break;
     case 'low-all':S.partFilter='low';S.q='';go('parts');break;
     case 'pfilter':S.partFilter=t.dataset.v;render(false);break;
     case 'lfilter':S.logType=t.dataset.v;render(false);break;
     case 'eqlog':S.eqLog=t.dataset.v;render(false);break;
-    case 'move':if(!S.canWrite)return toast('معندكش صلاحية تعديل',true);openMove(t.dataset.type,id,t.dataset.eq);break;
+    case 'move':if(!S.canWrite)return toast('معندكش صلاحية تعديل',true);openMove(t.dataset.type,id,t.dataset.eq,t.dataset.line);break;
     case 'new-part':openPartForm();break;
     case 'new-eq':openEqForm(null,t.dataset.line);break;
     case 'new-line':openLineForm();break;
@@ -2329,13 +2559,15 @@ document.addEventListener('change',ev=>{
   if(t.dataset&&t.dataset.sw){st[t.dataset.sw]=t.checked;SH.draw();return}
   if(t.dataset&&t.dataset.c)return;
   if(t.dataset&&t.dataset.f){st[t.dataset.f]=t.value;if(t.tagName==='SELECT')SH.draw();return}
+  if(t.id==='mvLine'){st.lineId=t.value;st.eqId='';st.role='';SH.draw();return}
   if(t.id==='mvEq'){st.eqId=t.value;st.role='';st.slotPos='';SH.draw()}
   else if(t.id==='eLine'){st.lineId=t.value}
+  else if(t.dataset.linechk){const id=t.dataset.linechk;st.lineIds=t.checked?[...st.lineIds,id]:st.lineIds.filter(x=>x!==id);SH.draw()}
   else if(t.dataset.eqchk){const id=t.dataset.eqchk;st.eqIds=t.checked?[...st.eqIds,id]:st.eqIds.filter(x=>x!==id);const m=$('#eqMulti');if(m)m.innerHTML=multiTags(st)+ic('down').replace('<svg','<svg class="caret"')}
 });
 document.addEventListener('submit',ev=>{
   const f=ev.target.closest('[data-form]');if(!f)return;ev.preventDefault();
-  ({move:submitMove,part:submitPart,eq:submitEq,line:submitLine,motor:submitMotor,ma:submitMA,drive:submitDrive})[f.dataset.form]();
+  ({move:submitMove,part:submitPart,eq:submitEq,line:submitLine,motor:submitMotor,ma:submitMA,drive:submitDrive,panel:submitPanel})[f.dataset.form]();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SH)closeSheet()});
 addEventListener('scroll',()=>$('#topbar').classList.toggle('scrolled',scrollY>4),{passive:true});
